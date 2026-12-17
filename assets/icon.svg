@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#0b0d17" />
+      <stop offset="100%" stop-color="#141833" />
+    </linearGradient>
+    <radialGradient id="glow-x" cx="32%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="#4de8ff" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#4de8ff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glow-o" cx="68%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="#ff6b9d" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#ff6b9d" stop-opacity="0" />
+    </radialGradient>
+    <filter id="neon" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="108" fill="url(#bg)" />
+  <rect width="512" height="512" rx="108" fill="url(#glow-x)" />
+  <rect width="512" height="512" rx="108" fill="url(#glow-o)" />
+  <rect x="6" y="6" width="500" height="500" rx="102" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2" />
+
+  <g fill="none" stroke-width="26" stroke-linecap="round" filter="url(#neon)">
+    <g stroke="#4de8ff">
+      <path d="M118 200 L230 312" />
+      <path d="M230 200 L118 312" />
+    </g>
+    <circle cx="338" cy="256" r="58" stroke="#ff6b9d" />
+  </g>
+</svg>

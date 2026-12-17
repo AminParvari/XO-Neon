@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>XO Neon — Automated Tests</title>
+  <style>
+    body { font-family: monospace; background: #0b0d17; color: #e2e8f0; padding: 20px; line-height: 1.5; }
+    .pass { color: #4de8ff; }
+    .fail { color: #ff6b9d; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>XO Neon — Test Suite</h1>
+  <pre id="test-results">Running...</pre>
+
+  <script src="../js/i18n.js"></script>
+  <script src="../js/audio.js"></script>
+  <script src="../js/ai.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var logs = [];
+      var failures = 0;
+
+      function assert(cond, msg) {
+        if (!cond) {
+          failures++;
+          logs.push('FAIL: ' + msg);
+        }
+      }
+
+      function pass(msg) {
+        logs.push('PASS: ' + msg);
+      }
+
+      /* 1. XO.rules.checkWinner — all 8 win lines (X and O), draw, in-progress */
+      (function testRules() {
+        var lines = XO.rules.LINES;
+        assert(Array.isArray(lines) && lines.length === 8, 'LINES should have 8 triples');
+
+        var syms = ['X', 'O'];
+        for (var s = 0; s < syms.length; s++) {
+          var sym = syms[s];
+          var opp = sym === 'X' ? 'O' : 'X';
+          for (var i = 0; i < lines.length; i++) {
+            var line = lines[i];
+            var b = [null, null, null, null, null, null, null, null, null];
+            b[line[0]] = sym;
+            b[line[1]] = sym;
+            b[line[2]] = sym;
+            // Add one non-winning opponent mark in another cell
+            for (var k = 0; k < 9; k++) {
+              if (k !== line[0] && k !== line[1] && k !== line[2]) { b[k] = opp; break; }
+            }
+            var res = XO.rules.checkWinner(b);
+            assert(res.winner === sym, 'Winner should be ' + sym + ' for line ' + line.join(','));
+            assert(res.draw === false, 'Draw should be false on win for line ' + line.join(','));
+            assert(res.line && res.line[0] === line[0] && res.line[1] === line[1] && res.line[2] === line[2],
+              'Returned line should match ' + line.join(','));
+          }
+        }
+
+        // Draw board
+        var drawBoard = ['X', 'O', 'X', 'X', 'O', 'O', 'O', 'X', 'X'];
+        var drawRes = XO.rules.checkWinner(drawBoard);
+        assert(drawRes.winner === null && drawRes.line === null && drawRes.draw === true,
+          'Draw board should return winner=null, line=null, draw=true');
+
+        // In-progress board
+        var progBoard = ['X', null, 'O', null, 'X', null, null, null, null];
+        var progRes = XO.rules.checkWinner(progBoard);
+        assert(progRes.winner === null && progRes.line === null && progRes.draw === false,
+          'In-progress board should return winner=null, line=null, draw=false');
+
+        // Empty board
+        var emptyRes = XO.rules.checkWinner([null, null, null, null, null, null, null, null, null]);
+        assert(emptyRes.winner === null && emptyRes.line === null && emptyRes.draw === false,
+          'Empty board should return winner=null, line=null, draw=false');
+
+        pass('XO.rules.checkWinner (8 lines X/O, draw, in-progress, empty)');
+      })();
+
+      /* 2. Exhaustive test of Hard AI (never loses as X or as O) */
+      (function testHardAiExhaustive() {
+        var gamesChecked = 0;
+
+        function explore(board, toMove, aiSym) {
+          var res = XO.rules.checkWinner(board);
+          if (res.winner || res.draw) {
+            gamesChecked++;
+            assert(res.winner === null || res.winner === aiSym,
+              'Hard AI (' + aiSym + ') lost! Board: ' + JSON.stringify(board));
+            return;
+          }
+
+          if (toMove === aiSym) {
+            var snap = board.slice();
+            var move = XO.ai.getMove(board, aiSym, 'hard');
+            assert(JSON.stringify(board) === JSON.stringify(snap), 'Hard AI mutated input board');
+            assert(move >= 0 && move < 9 && board[move] === null,
+              'Hard AI returned invalid move: ' + move);
+            var next = board.slice();
+            next[move] = aiSym;
+            explore(next, aiSym === 'X' ? 'O' : 'X', aiSym);
+          } else {
+            var opp = aiSym === 'X' ? 'O' : 'X';
+            var empties = XO.rules.emptyCells(board);
+            for (var i = 0; i < empties.length; i++) {
+              var nextOpp = board.slice();
+              nextOpp[empties[i]] = opp;
+              explore(nextOpp, aiSym, aiSym);
+            }
+          }
+        }
+
+        explore([null, null, null, null, null, null, null, null, null], 'X', 'X');
+        var gamesAsX = gamesChecked;
+        gamesChecked = 0;
+        explore([null, null, null, null, null, null, null, null, null], 'X', 'O');
+        var gamesAsO = gamesChecked;
+
+        pass('XO.ai.getMove hard exhaustive (AI=X: ' + gamesAsX + ' terminal games, AI=O: ' + gamesAsO + ' terminal games, 0 losses)');
+      })();
+
+      /* 3. Easy AI validity & immutability */
+      (function testEasyAi() {
+        var boards = [
+          [null, null, null, null, null, null, null, null, null],
+          ['X', null, 'O', null, 'X', null, null, null, null],
+          ['X', 'O', 'X', 'O', 'X', 'O', 'O', 'X', null]
+        ];
+        for (var bIdx = 0; bIdx < boards.length; bIdx++) {
+          var b = boards[bIdx];
+          var snap = JSON.stringify(b);
+          for (var t = 0; t < 40; t++) {
+            var m = XO.ai.getMove(b, 'O', 'easy');
+            assert(JSON.stringify(b) === snap, 'Easy AI mutated input board');
+            assert(m >= 0 && m < 9 && b[m] === null, 'Easy AI returned invalid cell: ' + m);
+          }
+        }
+        pass('XO.ai.getMove easy (120 calls, valid empty cells, no mutation)');
+      })();
+
+      /* 3b. Medium AI validity, immutability & win-in-one */
+      (function testMediumAi() {
+        for (var t = 0; t < 60; t++) {
+          var b = ['X', null, 'O', null, 'X', null, null, null, null];
+          var snap = JSON.stringify(b);
+          var m = XO.ai.getMove(b, 'O', 'medium');
+          assert(JSON.stringify(b) === snap, 'Medium AI mutated input board');
+          assert(m >= 0 && m < 9 && b[m] === null, 'Medium AI returned invalid cell: ' + m);
+        }
+        var winBoard = ['O', 'O', null, 'X', 'X', null, null, null, null];
+        assert(XO.ai.getMove(winBoard, 'O', 'medium') === 2, 'Medium AI missed immediate win');
+        pass('XO.ai.getMove medium (60 calls + win-in-one, valid, no mutation)');
+      })();
+
+      /* 4. i18n completeness */
+      (function testI18n() {
+        var requiredKeys = [
+          'appName', 'loading', 'tapToStart', 'mode', 'modeAi', 'modePvp',
+          'difficulty', 'easy', 'medium', 'hard', 'chooseSymbol', 'chooseSymbolP1',
+          'start', 'settings', 'language', 'music', 'sfx', 'clearScores',
+          'scoresCleared', 'close', 'menu', 'reset', 'you', 'bot',
+          'player1', 'player2', 'draw', 'turnYou', 'turnBot', 'turnPlayer',
+          'youWin', 'youLose', 'playerWins', 'drawResult', 'pressBackAgain'
+        ];
+        var dict = XO.i18n && XO.i18n.dict;
+        assert(dict && dict.fa && dict.en, 'XO.i18n.dict must have fa and en');
+        if (dict && dict.fa && dict.en) {
+          for (var i = 0; i < requiredKeys.length; i++) {
+            var k = requiredKeys[i];
+            assert(typeof dict.fa[k] === 'string' && dict.fa[k].length > 0, 'Missing fa key: ' + k);
+            assert(typeof dict.en[k] === 'string' && dict.en[k].length > 0, 'Missing en key: ' + k);
+          }
+        }
+
+        var prevLang = XO.i18n.getLang();
+        XO.i18n.setLang('fa');
+        assert(XO.i18n.num(123) === '۱۲۳', 'fa num(123) should be ۱۲۳');
+        assert(XO.i18n.t('turnYou', { sym: 'X' }).indexOf('X') !== -1, 'turnYou placeholder should work');
+        XO.i18n.setLang('en');
+        assert(XO.i18n.num(123) === '123', 'en num(123) should be 123');
+        XO.i18n.setLang(prevLang);
+
+        pass('XO.i18n completeness (' + requiredKeys.length + ' keys in fa & en)');
+      })();
+
+      var out = document.getElementById('test-results');
+      if (failures === 0) {
+        out.className = 'pass';
+        out.textContent = logs.join('\n') + '\n\nALL TESTS PASSED';
+      } else {
+        out.className = 'fail';
+        out.textContent = logs.join('\n') + '\n\nFAILED (' + failures + ' assertions)';
+      }
+    })();
+  </script>
+</body>
+</html>
