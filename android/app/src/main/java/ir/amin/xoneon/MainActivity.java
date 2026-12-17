@@ -44,7 +44,7 @@ public class MainActivity extends AppCompatActivity {
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
-        settings.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
+        webView.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
 
         final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
